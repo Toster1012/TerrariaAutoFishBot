@@ -2,7 +2,7 @@
   "profiles": {
     "TerrariaFishingBot": {
       "commandName": "Project",
-      "commandLineArgs": "C:\\Users\\genja\\Desktop\\Fish.txt -s"
+      "commandLineArgs": "FishFilePath -s"
     }
   }
 }
