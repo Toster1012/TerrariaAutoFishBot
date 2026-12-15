@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using TerrariaFishingBot.Memory;
 
 namespace TerrariaFishingBot;
@@ -17,7 +18,7 @@ public sealed class TerrariaFishingHandler : IDisposable
         _onlyWithSonar = onlyWithSonar;
     }
 
-    public void Update()
+    public async Task UpdateAsync()
     {
         if (!TerrariaWindow.IsActive())
             return;
@@ -31,7 +32,8 @@ public sealed class TerrariaFishingHandler : IDisposable
         if (!_reader.HasBite || !CanReelIn())
             return;
 
-        Console.WriteLine("Подсекаем!");
+        Console.WriteLine($"{_reader.CaughtItemName}");
+        await FishingStatistics.AddCatchAsync(_reader.CaughtItemName);
         Mouse.LeftMouseClick();
     }
 

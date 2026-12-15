@@ -2,7 +2,7 @@
   "profiles": {
     "TerrariaFishingBot": {
       "commandName": "Project",
-      "commandLineArgs": "FishFilePath -s"
+      "commandLineArgs": "рыба -s"
     }
   }
 }
