@@ -1,5 +1,6 @@
 using Microsoft.Diagnostics.Runtime;
 using System.Diagnostics;
+using System.Numerics;
 
 namespace TerrariaFishingBot.Memory;
 
@@ -12,15 +13,18 @@ internal sealed class TerrariaMemoryReader : IDisposable
 
     public bool HasSonar => GetLocalPlayer().ReadField<bool>("sonarPotion");
     public bool HasBobber => TryGetBobber(out _);
+    public bool IsDead => GetLocalPlayer().ReadField<bool>("dead");
+    public bool IsMenu => IsMenuInternal();
+    public bool IsInGameOptionsWindow => IsInGameOptionsWindowInternal();
+    public bool IsGamePaused => IsGamePausedInternal();
+    public bool SelectItemIsFishingRod => SelectItemIsFishingRodInternal();
     public bool HasBite => HasBiteInternal();
     public int? CaughtItemId => GetCaughtItemId();
     public string? CaughtItemName => CaughtItemId is int itemId ? GetItemName(itemId) : null;
 
     public TerrariaMemoryReader()
     {
-        using var process = Process.GetProcessesByName("Terraria")
-            .FirstOrDefault()
-            ?? throw new InvalidOperationException("Terraria не запущена");
+        using var process = Process.GetProcessesByName("Terraria").FirstOrDefault() ?? throw new InvalidOperationException("Terraria не запущена");
 
         _target = DataTarget.AttachToProcess(process.Id, suspend: false);
 
@@ -30,17 +34,11 @@ internal sealed class TerrariaMemoryReader : IDisposable
 
             var module = runtime
                 .EnumerateModules()
-                .FirstOrDefault(m => m.Name?.EndsWith(
-                    "Terraria.exe",
-                    StringComparison.OrdinalIgnoreCase) == true)
-                ?? throw new InvalidOperationException("Terraria.exe не найден");
+                .FirstOrDefault(m => m.Name?.EndsWith("Terraria.exe", StringComparison.OrdinalIgnoreCase) == true)
+                    ?? throw new InvalidOperationException("Terraria.exe не найден");
 
-            _mainType = module.GetTypeByName("Terraria.Main")
-                ?? throw new InvalidOperationException("Terraria.Main не найден");
-
-            _langType = module.GetTypeByName("Terraria.Lang")
-                ?? throw new InvalidOperationException("Terraria.Lang не найден");
-
+            _mainType = module.GetTypeByName("Terraria.Main") ?? throw new InvalidOperationException("Terraria.Main не найден");
+            _langType = module.GetTypeByName("Terraria.Lang") ?? throw new InvalidOperationException("Terraria.Lang не найден");
             _domain = runtime.AppDomains[0];
         }
         catch
@@ -48,6 +46,33 @@ internal sealed class TerrariaMemoryReader : IDisposable
             _target.Dispose();
             throw;
         }
+    }
+
+    public bool CanFish()
+    {
+        return !IsDead && !IsMenu && !IsInGameOptionsWindow && !IsGamePaused && SelectItemIsFishingRod;
+    }
+
+    public string? GetItemName(int itemId)
+    {
+        var items = _langType.GetStaticFieldByName("_itemNameCache")!.ReadObject(_domain).AsArray();
+
+        if (itemId <= 0 || itemId >= items.Length)
+            return null;
+
+        var localizedText = items.GetObjectValue(itemId);
+
+        if (localizedText.IsNull)
+            return null;
+
+        var value = localizedText.ReadObjectField("_value");
+
+        return value.Type?.Name == "System.String" ? value.AsString() : null;
+    }
+
+    public void Dispose()
+    {
+        _target.Dispose();
     }
 
     private int GetPlayerIndex()
@@ -96,6 +121,31 @@ internal sealed class TerrariaMemoryReader : IDisposable
         return TryGetBobber(out var bobber) && IsBiting(bobber);
     }
 
+    private bool IsMenuInternal()
+    {
+        return _mainType.GetStaticFieldByName("gameMenu")!.Read<bool>(_domain);
+    }
+
+    private bool IsInGameOptionsWindowInternal()
+    {
+        return _mainType.GetStaticFieldByName("ingameOptionsWindow")!.Read<bool>(_domain);
+    }
+
+    private bool IsGamePausedInternal()
+    {
+        return _mainType.GetStaticFieldByName("gamePaused")!.Read<bool>(_domain);
+    }
+
+    private bool SelectItemIsFishingRodInternal()
+    {
+        var state = GetLocalPlayer().ReadValueTypeField("selectedItemState");
+        var hotBarSelectId = state.ReadField<int>("selected");
+        var inventory = GetLocalPlayer().ReadObjectField("inventory").AsArray();
+        var item = inventory.GetObjectValue(hotBarSelectId);
+
+        return !item.IsNull && item.ReadField<int>("fishingPole") > 0;
+    }
+
     private static bool IsBiting(ClrObject bobber)
     {
         var ai = bobber.ReadObjectField("ai").AsArray();
@@ -115,27 +165,5 @@ internal sealed class TerrariaMemoryReader : IDisposable
         int itemId = (int)localAI.GetValue<float>(1);
 
         return itemId > 0 ? itemId : null;
-    }
-
-    public string? GetItemName(int itemId)
-    {
-        var items = _langType.GetStaticFieldByName("_itemNameCache")!.ReadObject(_domain).AsArray();
-
-        if (itemId <= 0 || itemId >= items.Length)
-            return null;
-
-        var localizedText = items.GetObjectValue(itemId);
-
-        if (localizedText.IsNull)
-            return null;
-
-        var value = localizedText.ReadObjectField("_value");
-
-        return value.Type?.Name == "System.String" ? value.AsString() : null;
-    }
-
-    public void Dispose()
-    {
-        _target.Dispose();
     }
 }

@@ -38,10 +38,9 @@ public sealed class Program
             var catchWhiteList = args[0];
             var onlyWithSonar = args.Contains("-s");
 
-            using var state = new TerrariaFishingHandler(
-                catchWhiteList, onlyWithSonar);
+            using var state = new TerrariaFishingHandler(catchWhiteList, onlyWithSonar);
 
-            Console.WriteLine("Бот для авто рыбалки запущен");
+            Console.WriteLine("Бот для авто рыбалки запущен\n");
 
             while (!cts.IsCancellationRequested)
             {

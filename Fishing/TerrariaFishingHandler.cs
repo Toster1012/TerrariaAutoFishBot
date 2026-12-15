@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using TerrariaFishingBot.Memory;
 
 namespace TerrariaFishingBot;
@@ -21,6 +20,9 @@ public sealed class TerrariaFishingHandler : IDisposable
     public async Task UpdateAsync()
     {
         if (!TerrariaWindow.IsActive())
+            return;
+
+        if (!_reader.CanFish())
             return;
 
         if (!_reader.HasBobber)
