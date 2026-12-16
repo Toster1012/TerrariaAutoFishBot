@@ -1,11 +1,12 @@
 using Microsoft.Diagnostics.Runtime;
 using System.Diagnostics;
-using System.Numerics;
 
 namespace TerrariaFishingBot.Memory;
 
 internal sealed class TerrariaMemoryReader : IDisposable
 {
+    private const int SonarItemId = 2355;
+
     private readonly ClrType _mainType;
     private readonly ClrType _langType;
     private readonly ClrAppDomain _domain;
@@ -18,6 +19,8 @@ internal sealed class TerrariaMemoryReader : IDisposable
     public bool IsInGameOptionsWindow => IsInGameOptionsWindowInternal();
     public bool IsGamePaused => IsGamePausedInternal();
     public bool SelectItemIsFishingRod => SelectItemIsFishingRodInternal();
+    public int GetSelectItemId => GetSelectedItemIdInternal();
+    public bool HaveSonarInInventory => HaveSonarInInventoryInternal();
     public bool HasBite => HasBiteInternal();
     public int? CaughtItemId => GetCaughtItemId();
     public string? CaughtItemName => CaughtItemId is int itemId ? GetItemName(itemId) : null;
@@ -138,12 +141,51 @@ internal sealed class TerrariaMemoryReader : IDisposable
 
     private bool SelectItemIsFishingRodInternal()
     {
+        var item = GetSelectItem();
+
+        if (item is null)
+            return false;
+
+        return !item.Value.IsNull && item.Value.ReadField<int>("fishingPole") > 0;
+    }
+
+    private int GetSelectedItemIdInternal()
+    {
+        var item = GetSelectItem();
+
+        if (item is null)
+            return -1;
+
+        return item.Value.ReadField<int>("type");
+    }
+
+    public bool HaveSonarInInventoryInternal()
+    {
         var state = GetLocalPlayer().ReadValueTypeField("selectedItemState");
         var hotBarSelectId = state.ReadField<int>("selected");
         var inventory = GetLocalPlayer().ReadObjectField("inventory").AsArray();
-        var item = inventory.GetObjectValue(hotBarSelectId);
 
-        return !item.IsNull && item.ReadField<int>("fishingPole") > 0;
+        for (int i = 0; i < inventory.GetLength(0); i++)
+        {
+            var item = inventory.GetObjectValue(i);
+
+            if (item.IsNull)
+                continue;
+
+            if (item.ReadField<int>("type") == SonarItemId)
+                return true;
+        }
+
+        return false;
+    }
+
+    private ClrObject? GetSelectItem()
+    {
+        var state = GetLocalPlayer().ReadValueTypeField("selectedItemState");
+        var hotBarSelectId = state.ReadField<int>("selected");
+        var inventory = GetLocalPlayer().ReadObjectField("inventory").AsArray();
+
+        return inventory.GetObjectValue(hotBarSelectId);
     }
 
     private static bool IsBiting(ClrObject bobber)

@@ -9,11 +9,15 @@ public sealed class TerrariaFishingHandler : IDisposable
 
     private readonly bool _onlyWithSonar;
 
-    public TerrariaFishingHandler(string catchWhiteListPath, bool onlyWithSonar)
+    public TerrariaFishingHandler(string? catchWhiteListPath, bool onlyWithSonar)
     {
+        var filePath = string.Empty;
         _reader = new();
-        _whiteList = new(catchWhiteListPath);
 
+        if (!string.IsNullOrEmpty(catchWhiteListPath) && onlyWithSonar)
+            filePath = catchWhiteListPath;
+
+        _whiteList = new(filePath);
         _onlyWithSonar = onlyWithSonar;
     }
 
@@ -23,7 +27,21 @@ public sealed class TerrariaFishingHandler : IDisposable
             return;
 
         if (!_reader.CanFish())
+        { 
+            if (_onlyWithSonar)
+            {
+                if (!_reader.HasSonar)
+                {
+                    if (_reader.HaveSonarInInventory)
+                        Console.WriteLine();
+                        //TODO: Выпить
+                    else
+                        Console.WriteLine("Fishing using the whitelist is not possible without a sonar potion");
+                }
+            }
+
             return;
+        }
 
         if (!_reader.HasBobber)
         {

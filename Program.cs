@@ -20,12 +20,9 @@ public sealed class Program
 
         try
         {
-            if (args.Length == 0)
-                throw new Exception("Incorrect argument");
-
-            if (args[0] == "--stat")
+            if (args.Length > 0 && args[0] == "--stat")
             {
-                if (args[1] == "-d")
+                if (args.Length >= 2 && args[1] == "-d")
                 {
                     await FishingStatistics.DeleteStatisticAsync();
                     return;
@@ -35,8 +32,8 @@ public sealed class Program
                 return;
             }
 
-            var catchWhiteList = args[0];
-            var onlyWithSonar = args.Contains("-s");
+            var onlyWithSonar = args.Length != 0;
+            var catchWhiteList = onlyWithSonar ? args[0] : null;
 
             using var state = new TerrariaFishingHandler(catchWhiteList, onlyWithSonar);
 

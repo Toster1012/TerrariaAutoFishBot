@@ -6,13 +6,19 @@ public sealed class CatchWhiteList
     private readonly List<string> _exactMatches;
     private readonly List<string> _partialMatches;
 
-    public CatchWhiteList(string catchWhiteListPath)
+    private readonly bool _whiteListWork = true;
+
+    public CatchWhiteList(string? catchWhiteListPath)
     {
-        ArgumentNullException.ThrowIfNullOrEmpty(catchWhiteListPath);
+        if (string.IsNullOrEmpty(catchWhiteListPath))
+            _whiteListWork = false;
 
         _fishPathFolder = Path.Combine(AppContext.BaseDirectory, "Fish");
         _exactMatches = [];
         _partialMatches = [];
+
+        if (!_whiteListWork)
+            return;
 
         var fishPath = Path.Combine(_fishPathFolder, $"{catchWhiteListPath}.txt");
 
@@ -33,6 +39,9 @@ public sealed class CatchWhiteList
 
     public bool Contains(string? catchName)
     {
+        if (!_whiteListWork)
+            return true;
+
         if (string.IsNullOrEmpty(catchName))
             return false;
 
