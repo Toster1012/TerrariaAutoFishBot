@@ -32,17 +32,19 @@ public sealed class Program
                 return;
             }
 
-            var onlyWithSonar = args.Length != 0;
+            var onlyWithSonar = args.Length != 0 && !args[0].StartsWith('-');
             var catchWhiteList = onlyWithSonar ? args[0] : null;
+            var noBeep = args.Contains("-nb");
+            var printCatch = args.Contains("-p");
 
-            using var state = new TerrariaFishingHandler(catchWhiteList, onlyWithSonar);
+            using var state = new TerrariaFishingHandler(catchWhiteList, onlyWithSonar, noBeep, printCatch);
 
             Console.WriteLine("Бот для авто рыбалки запущен\n");
 
             while (!cts.IsCancellationRequested)
             {
                 await state.UpdateAsync();
-                await Task.Delay(500, cts.Token);
+                await Task.Delay(state.GetPollingDelay(), cts.Token);
             }
         }
         catch (OperationCanceledException) 

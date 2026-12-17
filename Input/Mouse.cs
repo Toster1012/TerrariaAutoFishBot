@@ -4,6 +4,8 @@ namespace TerrariaFishingBot;
 
 public static class Mouse
 {
+    private const int DelayBetweenClick = 100;
+
     private static readonly InputSimulator _simulator = new();
 
     public static async void LeftMouseClick()
@@ -11,15 +13,15 @@ public static class Mouse
         if (!TerrariaWindow.IsActive())
             return;
 
-        _simulator.Mouse.LeftButtonDown();
+        _simulator?.Mouse?.LeftButtonDown();
 
         try
         {
-            await Task.Delay(100);
+            await Task.Delay(DelayBetweenClick);
         }
         finally
         {
-            _simulator.Mouse.LeftButtonUp();
+            _simulator?.Mouse?.LeftButtonUp();
         }
     }
 }

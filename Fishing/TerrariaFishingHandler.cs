@@ -4,12 +4,17 @@ namespace TerrariaFishingBot;
 
 public sealed class TerrariaFishingHandler : IDisposable
 {
+    private const int BiteDelay = 50;
+    private const int WaitDelay = 500;
+
     private readonly TerrariaMemoryReader _reader;
     private readonly CatchWhiteList _whiteList;
 
     private readonly bool _onlyWithSonar;
+    private readonly bool _noBeep;
+    private readonly bool _printCatch;
 
-    public TerrariaFishingHandler(string? catchWhiteListPath, bool onlyWithSonar)
+    public TerrariaFishingHandler(string? catchWhiteListPath, bool onlyWithSonar, bool noBeeb, bool printCatch)
     {
         var filePath = string.Empty;
         _reader = new();
@@ -19,6 +24,8 @@ public sealed class TerrariaFishingHandler : IDisposable
 
         _whiteList = new(filePath);
         _onlyWithSonar = onlyWithSonar;
+        _noBeep = noBeeb;
+        _printCatch = printCatch;
     }
 
     public async Task UpdateAsync()
@@ -26,22 +33,27 @@ public sealed class TerrariaFishingHandler : IDisposable
         if (!TerrariaWindow.IsActive())
             return;
 
-        if (!_reader.CanFish())
-        { 
-            if (_onlyWithSonar)
+        if (_onlyWithSonar)
+        {
+            if (!_reader.HasSonar)
             {
-                if (!_reader.HasSonar)
+                if (_reader.HaveSonarInInventory)
                 {
-                    if (_reader.HaveSonarInInventory)
-                        Console.WriteLine();
-                        //TODO: Выпить
-                    else
-                        Console.WriteLine("Fishing using the whitelist is not possible without a sonar potion");
+                    Console.WriteLine("Use sonar potion");
+                    //TODO: Выпить
+                }
+                else
+                {
+                    Console.WriteLine("Fishing using the whitelist is not possible without a sonar potion");
+
+                    if (!_noBeep)
+                        Console.Beep();
                 }
             }
-
-            return;
         }
+
+        if (!_reader.CanFish())
+            return;
 
         if (!_reader.HasBobber)
         {
@@ -49,12 +61,32 @@ public sealed class TerrariaFishingHandler : IDisposable
             return;
         }
 
+        if (_reader.HasBobber && !_reader.BobberInLiquid() 
+            && !_reader.IsReelingIn && !_reader.CatchFellThrough)
+        {
+            Console.WriteLine("The float is not in the liquid");
+
+            if (!_noBeep)
+            {
+                Console.Beep();
+                return;
+            }
+        }
+
         if (!_reader.HasBite || !CanReelIn())
             return;
-
-        Console.WriteLine($"{_reader.CaughtItemName}");
-        await FishingStatistics.AddCatchAsync(_reader.CaughtItemName);
+      
         Mouse.LeftMouseClick();
+
+        if (_printCatch)
+            Console.WriteLine($"{_reader.CaughtItemName}");
+
+        await FishingStatistics.AddCatchAsync(_reader.CaughtItemName);
+    }
+
+    public int GetPollingDelay()
+    {
+        return _reader.HasBite ? BiteDelay : WaitDelay;
     }
 
     public void Dispose()
